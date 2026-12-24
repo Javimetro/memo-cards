@@ -12,20 +12,22 @@ final class Rules {
     static final class Plan { double back, ease, days, wait; }
 
     /** g: from 0 (hardest) to 1 (easiest). */
-    static Plan plan(JSONObject c, double g) {
-        double days = c.optDouble("days", 0), ease = c.optDouble("ease", 2.5), least = 1 / 144d;
-        double mid = Math.min(300, days < 1 ? 1 : Math.max(days + 1, days * 1.4)), most = Math.min(365, Math.max(7, days * ease * 1.3));
+    static Plan plan(JSONObject c, double g, long now) {
+        // Rated before it is due: only the time since the last answer counts, and easy never brings it back sooner than its old gap.
+        double old = c.optDouble("days", 0); boolean early = c.optLong("due", 0) > now;
+        double days = early ? Math.min(old, Math.max(0, now - c.optLong("last", 0)) / (double) DAY) : old, ease = c.optDouble("ease", 2.5), least = 1 / 144d;
+        double mid = Math.min(300, days < 1 ? 1 : Math.max(days + 1, days * 1.4)), most = Math.min(365, Math.max(7, Math.max(days * ease * 1.3, early ? old : 0)));
         double t = g < .5 ? least * Math.pow(mid / least, g * 2) : mid * Math.pow(most / mid, g * 2 - 1);
         Plan p = new Plan();
         p.back = t < .95 ? t : Math.round(t);
-        p.ease = Math.round(100 * Math.min(3, Math.max(1.3, ease + (g - .5) * .35))) / 100d;
-        p.days = Math.round(100 * (g < .5 ? Math.max(p.back, days * (.3 + .8 * g)) : p.back)) / 100d;
+        p.ease = Math.round(100 * Math.min(3, Math.max(1.3, ease + (early ? Math.min(0, g - .5) : g - .5) * .35))) / 100d;
+        p.days = Math.round(100 * (g < .5 ? Math.max(p.back, old * (.3 + .8 * g)) : p.back)) / 100d;
         p.wait = p.back < 1 ? p.back * DAY : p.back * DAY - 4 * HOUR;
         return p;
     }
 
     static JSONObject graded(JSONObject c, double g, long now) throws JSONException {
-        Plan p = plan(c, g);
+        Plan p = plan(c, g, now);
         JSONObject n = new JSONObject(c.toString());
         if (!n.has("first")) n.put("first", now);
         return n.put("last", now).put("due", Math.round(now + p.wait)).put("days", p.days).put("ease", p.ease);
@@ -53,7 +55,7 @@ final class Rules {
         }
         due.sort(Comparator.comparingDouble((String i) -> cards.optJSONObject(i).optDouble("days", 0)).thenComparing(i -> i));
         fresh.sort(Comparator.comparingLong((String i) -> -cards.optJSONObject(i).optLong("at")).thenComparing(i -> i));
-        q.later.sort(Comparator.comparingDouble((String i) -> cards.optJSONObject(i).optDouble("ease", 2.5)).thenComparingDouble(i -> cards.optJSONObject(i).optDouble("days", 0)).thenComparing(i -> i));
+        q.later.sort(Comparator.comparingLong((String i) -> cards.optJSONObject(i).optLong("last")).thenComparing(i -> i));   // to practice: the one not seen for longest first
         q.fresh = fresh.size();
         q.ids.addAll(due);
         q.ids.addAll(fresh.subList(0, Math.min(fresh.size(), Math.max(0, NEW_PER_DAY + extra - q.started))));

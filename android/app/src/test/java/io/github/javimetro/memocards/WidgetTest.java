@@ -48,16 +48,33 @@ public class WidgetTest {
         s.write("cards", "a", s.cards().getJSONObject("a").put("en", "heirs!"));
         send(v, R.id.undo); a = s.cards().getJSONObject("a"); assertFalse(a.has("due")); assertEquals("heirs!", a.getString("en")); assertEquals("herederos", text(draw("undone", 177, 166, 1), R.id.word));
     }
-    @Test public void allDoneStillHidesTheAnswer() throws Exception {
+    @Test public void everyWordCanBeRated() throws Exception {
         s.write("cards", "e", new JSONObject().put("es", "tercero").put("en", "third").put("deck", "d").put("at", 1));
-        for (String i : new String[]{"b", "e"}) s.write("cards", i, Rules.graded(s.cards().getJSONObject(i), 1, System.currentTimeMillis()));
-        View v = draw("last", 177, 166, 1); assertEquals("1 to go", text(v, R.id.left)); send(v, R.id.show); v = draw("lastopen", 177, 166, 1); send(v, R.id.s1);   // the hardest answer: it would come first in the list
-        v = draw("done", 177, 166, 1); assertEquals("All done", text(v, R.id.left)); assertFalse(seen(v, R.id.english)); assertTrue(seen(v, R.id.show));
-        String word = text(v, R.id.word), before = s.cards().toString(); assertNotEquals("herederos", word);
-        send(v, R.id.show); v = draw("peek", 177, 166, 1); assertEquals(word, text(v, R.id.word)); assertTrue(seen(v, R.id.english)); assertTrue(seen(v, R.id.next)); assertFalse(seen(v, R.id.s1)); assertFalse(seen(v, R.id.show));
-        send(v, R.id.next); v = draw("peeknext", 177, 166, 1); assertNotEquals(word, text(v, R.id.word)); assertNotEquals("herederos", text(v, R.id.word)); assertFalse(seen(v, R.id.english)); assertEquals(before, s.cards().toString());
-        send(v, R.id.show); send(draw("peek2", 177, 166, 1), R.id.more); v = draw("more", 177, 166, 1); assertEquals("3 to go", text(v, R.id.left)); assertFalse(seen(v, R.id.english));
-        send(v, R.id.show); assertTrue(seen(draw("moreopen", 177, 166, 1), R.id.s1));
+        long now = System.currentTimeMillis(); int n = 0;
+        for (String i : new String[]{"b", "e", "a"}) s.write("cards", i, Rules.graded(s.cards().getJSONObject(i), 1, now - 5000 + n++ * 1000));
+        View v = draw("practice", 180, 211, 1); assertEquals("All done", text(v, R.id.left)); assertEquals("voluntad / testamento / deseo", text(v, R.id.word)); assertFalse(seen(v, R.id.english)); assertFalse(seen(v, R.id.more));
+        send(v, R.id.show); v = draw("practiceopen", 180, 211, 1); assertEquals("Practice", text(v, R.id.count)); assertTrue(seen(v, R.id.s1) && seen(v, R.id.s5)); assertEquals("1d", text(v, R.id.s3)); assertEquals("7d", text(v, R.id.s5));
+        send(v, R.id.s5); JSONObject b = s.cards().getJSONObject("b"); assertEquals(7, b.getDouble("days"), 0); assertEquals(2.68, b.getDouble("ease"), .001);   // easy again at once: no longer gap
+        v = draw("practice2", 180, 211, 1); assertEquals("tercero", text(v, R.id.word)); assertFalse(seen(v, R.id.english)); send(v, R.id.show); send(draw("p", 180, 211, 1), R.id.s1);
+        assertTrue(s.cards().getJSONObject("e").getLong("due") < now + Rules.HOUR); assertEquals("herederos", text(draw("practice3", 180, 211, 1), R.id.word));
+    }
+    @Test public void fiveMoreNewWords() throws Exception {
+        for (int i = 0; i < 10; i++) s.write("cards", "s" + i, Rules.graded(new JSONObject().put("es", "x" + i).put("en", "y").put("deck", "d"), 1, System.currentTimeMillis()));
+        View v = draw("limit", 180, 211, 1); assertEquals("All done", text(v, R.id.left)); assertTrue(seen(v, R.id.more)); send(v, R.id.more);
+        v = draw("limit2", 180, 211, 1); assertEquals("2 to go", text(v, R.id.left)); assertFalse(seen(v, R.id.more));
+    }
+    /** The whole text can be read, with the larger letters of the user's phone too. */
+    @Test public void longTextFits() throws Exception {
+        String[][] all = {{"derrotar / quitarle el sentido a algo", "defeat"}, {"poner en marcha / hacer despegar", "get off the ground"}, {"lo que mejor me venga", "whatever works best for me"}, {"voluntad / testamento / deseo", "will"}, {"currárselo más", "put in the extra work"}};
+        for (float size : new float[]{1, 1.3f}) for (int[] z : new int[][]{{180, 211}, {177, 166}, {360, 200}}) for (int k = 0; k < all.length; k++) for (boolean open : new boolean[]{false, true}) {
+            RuntimeEnvironment.setFontScale(size); s.write("cards", "a", new JSONObject().put("es", all[k][0]).put("en", all[k][1]).put("deck", "d").put("at", 9));
+            android.content.SharedPreferences.Editor e = c.getSharedPreferences("widget", 0).edit().clear().putString("undo", "{}"); if (open) e.putString("open", "a").putLong("at", System.currentTimeMillis()); e.commit();
+            View v = draw("fit" + k + (open ? "o" : "c") + size, z[0], z[1], size);
+            for (int id : open ? new int[]{R.id.word, R.id.mean, R.id.s1, R.id.count} : new int[]{R.id.word, R.id.left}) {
+                TextView t = v.findViewById(id); if (!seen(v, id)) continue; String at = size + " " + z[0] + "x" + z[1] + " " + t.getText(); android.text.Layout l = t.getLayout();
+                assertTrue("cut: " + at, l.getHeight() <= t.getHeight() + 1); assertEquals("dots: " + at, 0, l.getEllipsisCount(l.getLineCount() - 1)); assertEquals("end: " + at, t.getText().length(), l.getLineEnd(l.getLineCount() - 1));
+            }
+        }
     }
     @Test public void sizes() throws Exception {
         for (int[] z : new int[][]{{130, 120}, {177, 215}, {360, 120}, {360, 200}}) { draw("closed", z[0], z[1], 1); c.getSharedPreferences("widget", 0).edit().putString("open", "b").putLong("at", System.currentTimeMillis()).commit(); draw("open", z[0], z[1], 1); c.getSharedPreferences("widget", 0).edit().clear().commit(); }
@@ -79,12 +96,12 @@ public class WidgetTest {
         a = Robolectric.buildActivity(SpeakActivity.class, i).setup().get(); assertTrue(a.isFinishing()); assertTrue(org.robolectric.shadows.ShadowToast.getTextOfLatestToast().contains("volume"));
     }
     @Test public void everyVisibleButtonDoesSomething() throws Exception {
-        int[] all = {R.id.word, R.id.english, R.id.show, R.id.add, R.id.s1, R.id.s2, R.id.s3, R.id.s4, R.id.s5, R.id.undo, R.id.next, R.id.more};
+        int[] all = {R.id.word, R.id.english, R.id.show, R.id.add, R.id.s1, R.id.s2, R.id.s3, R.id.s4, R.id.s5, R.id.undo, R.id.more};
         c.getSharedPreferences("widget", 0).edit().putString("undo", "{}").commit();
         for (int turn = 0; turn < 4; turn++) {   // closed, open, all done, all done and open
             if (turn == 1) c.getSharedPreferences("widget", 0).edit().putString("open", "a").putLong("at", System.currentTimeMillis()).commit();
             if (turn == 2) { c.getSharedPreferences("widget", 0).edit().remove("open").commit(); for (String i : new String[]{"a", "b"}) s.write("cards", i, Rules.graded(s.cards().getJSONObject(i), 1, System.currentTimeMillis())); }
-            if (turn == 3) c.getSharedPreferences("widget", 0).edit().putString("open", "a").putBoolean("peek", true).putLong("at", System.currentTimeMillis()).commit();
+            if (turn == 3) c.getSharedPreferences("widget", 0).edit().putString("open", "a").putLong("at", System.currentTimeMillis()).commit();
             for (int[] z : new int[][]{{140, 120}, {177, 166}, {177, 215}, {360, 120}, {360, 200}}) { View v = draw("tap", z[0], z[1], 1); int n = 0; for (int k : all) if (seen(v, k)) { n++; assertTrue(turn + " " + z[0] + "x" + z[1] + " " + c.getResources().getResourceEntryName(k), v.findViewById(k).hasOnClickListeners()); } assertTrue(n >= 3); }
         }
     }

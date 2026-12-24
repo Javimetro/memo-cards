@@ -11,9 +11,9 @@ import java.nio.charset.StandardCharsets;
 public class RulesTest {
     @Test public void samePlanAsTheWebPage() throws Exception {
         JSONArray all = new JSONArray(new String(getClass().getResourceAsStream("/plan.json").readAllBytes(), StandardCharsets.UTF_8));
-        assertEquals(72, all.length());
+        assertEquals(99, all.length());
         for (int i = 0; i < all.length(); i++) {
-            JSONObject e = all.getJSONObject(i); Rules.Plan p = Rules.plan(e.getJSONObject("c"), e.getDouble("g"));
+            JSONObject e = all.getJSONObject(i); Rules.Plan p = Rules.plan(e.getJSONObject("c"), e.getDouble("g"), 1798100000000L);
             for (Object[] x : new Object[][]{{"back", p.back}, {"ease", p.ease}, {"days", p.days}, {"wait", p.wait}}) assertEquals(e + " " + x[0], e.getDouble((String) x[0]), (double) x[1], 1e-6 * Math.max(1, Math.abs((double) x[1])));
         }
     }

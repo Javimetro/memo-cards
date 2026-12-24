@@ -61,10 +61,11 @@ const write = (map, c, id, v) => {
 const newId = text => (fold(text).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24) || 'x') + '-' + Date.now().toString(36).slice(-6);
 
 // When a card comes back. g runs from 0 (hardest) to 1 (easiest). The same rule as the phone widget.
-const plan = (c, g) => {
-  const days = c.days ?? 0, ease = c.ease ?? 2.5, least = 1 / 144, mid = Math.min(300, days < 1 ? 1 : Math.max(days + 1, days * 1.4)), most = Math.min(365, Math.max(7, days * ease * 1.3));
+// A card rated before it is due counts only the time since the last answer, and easy never brings it back sooner than its old gap.
+const plan = (c, g, now = Date.now()) => {
+  const old = c.days ?? 0, early = c.due > now, days = early ? Math.min(old, Math.max(0, now - c.last) / DAY) : old, ease = c.ease ?? 2.5, least = 1 / 144, mid = Math.min(300, days < 1 ? 1 : Math.max(days + 1, days * 1.4)), most = Math.min(365, Math.max(7, days * ease * 1.3, early ? old : 0));
   const t = g < .5 ? least * (mid / least) ** (g * 2) : mid * (most / mid) ** (g * 2 - 1), back = t < .95 ? t : Math.round(t);
-  return { back, ease: Math.round(100 * Math.min(3, Math.max(1.3, ease + (g - .5) * .35))) / 100, days: Math.round(100 * (g < .5 ? Math.max(back, days * (.3 + .8 * g)) : back)) / 100, wait: back < 1 ? back * DAY : back * DAY - 4 * HOUR };
+  return { back, ease: Math.round(100 * Math.min(3, Math.max(1.3, ease + (early ? Math.min(0, g - .5) : g - .5) * .35))) / 100, days: Math.round(100 * (g < .5 ? Math.max(back, old * (.3 + .8 * g)) : back)) / 100, wait: back < 1 ? back * DAY : back * DAY - 4 * HOUR };
 };
 const span = d => { const h = d * 24; return h < .95 ? plural(Math.max(1, Math.round(h * 6)) * 10, 'minute') : d < .95 ? plural(Math.round(h), 'hour') : d < 60 ? plural(Math.round(d), 'day') : plural(Math.round(d / 30), 'month'); };
 const list = deck => [...cards].filter(([, c]) => !deck || c.deck === deck);

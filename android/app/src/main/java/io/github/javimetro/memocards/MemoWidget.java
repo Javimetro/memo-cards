@@ -14,7 +14,7 @@ import java.util.*;
 /** The widget always shows a word. Its place in the queue is its own; the cards and the progress are the app's. */
 public class MemoWidget extends AppWidgetProvider {
     private static final int[] STEPS = {R.id.s1, R.id.s2, R.id.s3, R.id.s4, R.id.s5};
-    private static final String SHOW = "show", GRADE = "grade", HEAR = "hear", UNDO = "undo", MORE = "more", TICK = "tick";
+    private static final String SHOW = "show", GRADE = "grade", UNDO = "undo", MORE = "more", TICK = "tick";
 
     private static SharedPreferences state(Context c) { return c.getSharedPreferences("widget", Context.MODE_PRIVATE); }
     static long midnight() { Calendar d = Calendar.getInstance(); d.set(Calendar.HOUR_OF_DAY, 0); d.set(Calendar.MINUTE, 0); d.set(Calendar.SECOND, 0); d.set(Calendar.MILLISECOND, 0); return d.getTimeInMillis(); }
@@ -43,13 +43,6 @@ public class MemoWidget extends AppWidgetProvider {
         Uri u = i.getData(); String id = u == null ? null : u.getQueryParameter("id"); JSONObject cards, card;
         switch (act) {
             case SHOW: s.edit().putString("open", id).putLong("at", now).commit(); refresh(c); break;
-            case HEAR: {
-                card = store.cards().optJSONObject(id); if (card == null) break;
-                PendingResult wait = goAsync(); boolean[] over = {false};
-                Runnable end = () -> { if (!over[0]) { over[0] = true; wait.finish(); } };
-                new Handler(Looper.getMainLooper()).postDelayed(end, 9000);   // Android allows about 10 seconds
-                Voice.say(c, card.optString("en"), end); break;
-            }
             case GRADE: {
                 // A second tap on an old picture of the widget must not grade the card twice.
                 card = store.cards().optJSONObject(id); if (card == null || !id.equals(s.getString("open", null))) { refresh(c); break; }
@@ -91,6 +84,10 @@ public class MemoWidget extends AppWidgetProvider {
         return PendingIntent.getActivity(c, 0, new Intent(c, to).setData(Uri.parse("memo://open#" + hash)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
+    private static PendingIntent hear(Context c, String id) {
+        return PendingIntent.getActivity(c, 0, new Intent(c, SpeakActivity.class).setData(new Uri.Builder().scheme("memo").authority("hear").appendQueryParameter("id", id).build()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+
     static void refresh(Context c) {
         AppWidgetManager m = AppWidgetManager.getInstance(c); int[] ids = m.getAppWidgetIds(new ComponentName(c, MemoWidget.class));
         if (ids.length == 0) return;
@@ -123,7 +120,8 @@ public class MemoWidget extends AppWidgetProvider {
         show(r, R.id.undo, state(c).contains("undo")); r.setOnClickPendingIntent(R.id.undo, tap(c, UNDO, null, null));
         r.setTextViewText(R.id.word, v.card.optString("es")); r.setOnClickPendingIntent(R.id.word, page(c, MainActivity.class, "card-" + v.id));
         r.setProgressBar(R.id.meter, 100, Rules.known(v.card), false);
-        r.setTextViewText(R.id.mean, (h < 150 ? v.card.optString("es").split(" / ")[0] + " → " : "") + v.card.optString("en"));   // too low for 2 lines r.setOnClickPendingIntent(R.id.english, tap(c, HEAR, v.id, null));
+        r.setTextViewText(R.id.mean, (h < 150 ? v.card.optString("es").split(" / ")[0] + " → " : "") + v.card.optString("en"));   // too low for 2 lines
+        r.setOnClickPendingIntent(R.id.english, hear(c, v.id));
         r.setTextViewText(R.id.show, v.done ? wide ? "5 more words" : "5 more" : wide ? "Show English" : "Show"); r.setOnClickPendingIntent(R.id.show, v.done ? tap(c, MORE, null, null) : tap(c, SHOW, v.id, null));
         for (int i = 0; i < STEPS.length; i++) {
             double g = i / (STEPS.length - 1d); String back = Rules.brief(Rules.plan(v.card, g).back);

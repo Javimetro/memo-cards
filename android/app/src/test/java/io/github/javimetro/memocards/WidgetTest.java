@@ -58,6 +58,29 @@ public class WidgetTest {
     }
     @Test @Config(qualifiers = "+night") public void night() throws Exception { draw("night", 177, 166, 1); c.getSharedPreferences("widget", 0).edit().putString("open", "b").putLong("at", System.currentTimeMillis()).commit(); draw("nightopen", 177, 166, 1); }
     @Test public void notConnected() throws Exception { s.disconnect(); View v = draw("connect", 177, 166, 1); assertEquals("Connect your cards", text(v, R.id.word)); assertFalse(seen(v, R.id.meter)); }
+    @Test public void soundOpensNothingVisibleAndEnds() throws Exception {
+        View v = draw("closed", 177, 166, 1); send(v, R.id.show); v = draw("open", 177, 166, 1); assertTrue(v.findViewById(R.id.english).performClick()); Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        java.lang.reflect.Method m = MemoWidget.class.getDeclaredMethod("hear", Context.class, String.class); m.setAccessible(true);
+        org.robolectric.shadows.ShadowPendingIntent tap = Shadows.shadowOf((android.app.PendingIntent) m.invoke(null, c, "a")); assertTrue(tap.isActivityIntent() && tap.isImmutable()); Intent i = tap.getSavedIntent();
+        Intent began = Shadows.shadowOf((android.app.Application) c).getNextStartedActivity(); assertEquals(SpeakActivity.class.getName(), began.getComponent().getClassName()); assertEquals(i.getData(), began.getData()); assertEquals(SpeakActivity.class.getName(), i.getComponent().getClassName());
+        c.getSystemService(android.media.AudioManager.class).setStreamVolume(android.media.AudioManager.STREAM_MUSIC, 5, 0);
+        org.robolectric.shadows.ShadowTextToSpeech.addLanguageAvailability(java.util.Locale.UK);
+        SpeakActivity a = Robolectric.buildActivity(SpeakActivity.class, i).setup().get(); assertEquals(1, a.getWindow().getAttributes().width);
+        java.lang.reflect.Field f = Voice.class.getDeclaredField("tts"); f.setAccessible(true); android.speech.tts.TextToSpeech t = (android.speech.tts.TextToSpeech) f.get(null); org.robolectric.shadows.ShadowTextToSpeech w = Shadows.shadowOf(t);
+        if (w.getOnInitListener() != null) w.getOnInitListener().onInit(0); Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        assertEquals("heirs", w.getSpokenTextList().get(0)); assertTrue(a.isFinishing());
+        c.getSystemService(android.media.AudioManager.class).setStreamVolume(android.media.AudioManager.STREAM_MUSIC, 0, 0);
+        a = Robolectric.buildActivity(SpeakActivity.class, i).setup().get(); assertTrue(a.isFinishing()); assertTrue(org.robolectric.shadows.ShadowToast.getTextOfLatestToast().contains("volume"));
+    }
+    @Test public void everyVisibleButtonDoesSomething() throws Exception {
+        int[] all = {R.id.word, R.id.english, R.id.show, R.id.add, R.id.s1, R.id.s2, R.id.s3, R.id.s4, R.id.s5, R.id.undo};
+        c.getSharedPreferences("widget", 0).edit().putString("undo", "{}").commit();
+        for (int turn = 0; turn < 3; turn++) {   // closed, open, all done
+            if (turn == 1) c.getSharedPreferences("widget", 0).edit().putString("open", "a").putLong("at", System.currentTimeMillis()).commit();
+            if (turn == 2) { c.getSharedPreferences("widget", 0).edit().remove("open").commit(); for (String i : new String[]{"a", "b"}) s.write("cards", i, Rules.graded(s.cards().getJSONObject(i), 1, System.currentTimeMillis())); }
+            for (int[] z : new int[][]{{140, 120}, {177, 166}, {177, 215}, {360, 120}, {360, 200}}) { View v = draw("tap", z[0], z[1], 1); int n = 0; for (int k : all) if (seen(v, k)) { n++; assertTrue(turn + " " + z[0] + "x" + z[1] + " " + c.getResources().getResourceEntryName(k), v.findViewById(k).hasOnClickListeners()); } assertTrue(n >= 3); }
+        }
+    }
     @Test public void addWindow() throws Exception {
         AddActivity a = Robolectric.buildActivity(AddActivity.class).setup().get(); java.util.ArrayList<View> f = new java.util.ArrayList<>(); a.getWindow().getDecorView().findViewsWithText(f, "Spanish", View.FIND_VIEWS_WITH_TEXT);
         LinearLayout box = (LinearLayout) ((ScrollView) ((ViewGroup) a.findViewById(android.R.id.content)).getChildAt(0)).getChildAt(0);

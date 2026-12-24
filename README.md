@@ -19,5 +19,21 @@ To use it with your own cards, change `REPO` in `app.js` and add a `cards.json` 
 | `index.html` | The page and its styles |
 | `app.js` | Reviews, decks, speech and saving to GitHub |
 | `sw.js` | Lets the app open offline |
+| `android/` | The Android app and its Home screen widget |
 
-There is no build step. The fonts are Gabarito and Figtree, under the SIL Open Font License.
+The page has no build step. The fonts are Gabarito and Figtree, under the SIL Open Font License.
+
+## The Android app
+
+The app shows this same page from its own files, and adds a widget. Both use one store on the phone (`Store.java`), which syncs with GitHub, so cards and progress are the same everywhere. The key is encrypted with Android's secure storage. In the app, `app.js` talks to that store through `window.MemoApp`.
+
+The rule for when a card comes back is in `plan()` in `app.js` and in `Rules.java`. Change both together, then refresh the test values:
+
+```bash
+cd android
+node rules-check.js > app/src/test/resources/plan.json
+gradle testDebugUnitTest
+gradle assembleRelease   # needs MEMO_KEYSTORE (a file) and MEMO_KEYSTORE_PASSWORD
+```
+
+Raise `versionCode` for each new version, and sign it with the same keystore, or Android will not install it over the old one. The keystore is not in this repository and must never be.

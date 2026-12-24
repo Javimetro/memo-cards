@@ -13,6 +13,7 @@ const REPO = 'Javimetro/memo-cards-data', FILE = 'https://api.github.com/repos/'
 const kept = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem('memo-cards:' + k)); if (v === null) localStorage.removeItem('memo-cards:' + k); else localStorage.setItem('memo-cards:' + k, JSON.stringify(v)); return true; } catch { return null; } };
 let key = kept('key'), base = kept('base'), ops = kept('ops') ?? [], sha = null, busy = false, soon = 0, tries = 0;
 const good = d => !!d && typeof d === 'object' && ['cards', 'decks'].every(k => d[k] && typeof d[k] === 'object' && !Array.isArray(d[k]));
+const phone = window.MemoApp;   // inside the Android app: it keeps the cards and the key, shares them with its widget, and talks to GitHub
 const status = text => { $('sync').textContent = text; };
 const lay = (data, list) => { const out = { cards: { ...data.cards }, decks: { ...data.decks } }; for (const o of list) if (o.v) out[o.c][o.id] = o.v; else delete out[o.c][o.id]; return out; };
 const show = () => { const d = lay(base, ops); cards.clear(); decks.clear(); for (const [k, v] of Object.entries(d.cards)) cards.set(k, v); for (const [k, v] of Object.entries(d.decks)) decks.set(k, v); ready = true; draw(); };
@@ -52,6 +53,7 @@ const sync = async () => {   // read what is new, then send what waits
 const later = ms => { clearTimeout(soon); soon = setTimeout(() => sync().catch(() => {}), ms); };
 const write = (map, c, id, v) => {
   if (v) map.set(id, v); else map.delete(id);
+  if (phone) { status('Saving…'); phone.write(c, id, v ? JSON.stringify(v) : ''); return draw(); }
   ops = [...ops.filter(o => o.c !== c || o.id !== id), { c, id, v }];
   if (!kept('ops', ops)) toast("This browser can't keep changes. Stay on this page until it says Saved.");
   tries = 0; status('Saving…'); draw(); later(2500);
@@ -75,15 +77,16 @@ const queue = () => {
 
 // The phone's own voice says the word: nothing is sent to another service.
 const findVoice = () => { const all = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang)); voice = all.find(v => /^en[-_]GB/i.test(v.lang) && v.localService) ?? all.find(v => v.localService) ?? all[0] ?? null; };
-const canSpeak = () => 'speechSynthesis' in window;
+const canSpeak = () => !!phone || 'speechSynthesis' in window;
 const speak = text => {
+  if (phone) return phone.speak(String(text));
   const u = new SpeechSynthesisUtterance(String(text).replace(/\s*\/\s*/g, ', ').replace(/…/g, ''));
   if (voice) u.voice = voice;
   u.lang = voice?.lang.replace('_', '-') ?? 'en-GB'; u.rate = .85;
   u.onerror = e => { if (!/cancel|interrupt/.test(e.error)) toast("The sound didn't play. Check that your phone has an English voice."); };
   speechSynthesis.cancel(); speechSynthesis.speak(u);
 };
-if (canSpeak()) { findVoice(); speechSynthesis.addEventListener?.('voiceschanged', findVoice); }
+if (!phone && canSpeak()) { findVoice(); speechSynthesis.addEventListener?.('voiceschanged', findVoice); }
 
 const options = (sel, first, last) => {
   const was = sel.value, rows = [...first, ...[...decks].sort((a, b) => a[1].at - b[1].at).map(([id, d]) => [id, d.name]), ...last], key = JSON.stringify(rows);
@@ -206,34 +209,43 @@ $('tu').onclick = () => { $('toast').hidden = true; undoFn?.(); };
 $('export').onclick = () => {
   const clean = s => String(s ?? '').replace(/[\t\r\n]+/g, ' ');
   const data = '#separator:tab\n#html:false\n#deck column:4\n' + list('').map(([, c]) => [c.es, c.en, c.note, decks.get(c.deck)?.name ?? 'Memo Cards'].map(clean).join('\t')).join('\n');
+  if (phone) return phone.share(data);
   const a = el('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'text/plain' })); a.download = 'memo-cards.txt'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 };
 addEventListener('hashchange', route);
 setInterval(() => { if (!open && view === 'review') draw(); }, 60000);
 
 $('rn').textContent = REPO.split('/')[1];
-$('mk').href = 'https://github.com/settings/personal-access-tokens/new?name=Memo+Cards&description=Opens+my+flashcards&target_name=' + REPO.split('/')[0] + '&expires_in=365&contents=write';
+$('mk').href = 'https://github.com/settings/personal-access-tokens/new?name=Memo+Cards' + (phone ? '+app' : '') + '&description=Opens+my+flashcards&target_name=' + REPO.split('/')[0] + '&expires_in=365&contents=write';
 const ask = () => { ready = false; $('state').hidden = true; document.querySelector('nav').hidden = true; for (const v of ['review', 'add', 'cards']) $(v).hidden = true; $('connect').hidden = false; status(''); };
 const why = e => e.status === 401 ? "GitHub doesn't accept this key. Copy it again, or create a new one." : e.status === 403 || e.status === 404 ? "This key can't open " + REPO + '. Check that you chose that repository, with Contents set to Read and write.' : "Can't reach your cards. Check your connection and try again.";
 $('kf').onsubmit = async e => {
   e.preventDefault(); key = $('key').value.trim(); $('kerr').textContent = ''; if (!key) return;
   $('kgo').disabled = true;
+  if (phone) return phone.connect(key);
   try { sha = null; await pull(); kept('key', key); $('key').value = ''; show(); route(); status('Saved'); if (ops.length) later(500); }
   catch (x) { key = null; $('kerr').textContent = why(x); }
   $('kgo').disabled = false;
 };
 let sure = 0;
 $('out').onclick = () => {
-  if (Date.now() - sure > 8000) { sure = Date.now(); return toast(ops.length ? 'Some changes are not saved yet. They stay on this phone. Tap again to remove the key.' : 'Tap again to remove the key from this phone.'); }
+  if (Date.now() - sure > 8000) { sure = Date.now(); return toast((phone ? phone.waiting() : ops.length) ? 'Some changes are not saved yet. They stay on this phone. Tap again to remove the key.' : 'Tap again to remove the key from this phone.'); }
+  if (phone) { phone.disconnect(); $('toast').hidden = true; return ask(); }
   key = null; sha = null; kept('key', null); if (!ops.length) { base = null; kept('base', null); } $('toast').hidden = true; ask();
 };
 { const h = location.hash.slice(1); if (['add', 'cards'].includes(h)) view = h; }
-if (!key) ask();
+if (phone) {
+  const take = () => { const d = JSON.parse(phone.data()); status(phone.status()); if (!phone.connected() || !good(d)) return false; base = d; ops = []; show(); return true; };
+  window.memoPush = () => { if (ready) take(); };
+  window.memoConnected = code => { $('kgo').disabled = false; if (code) { $('kerr').textContent = why({ status: code }); return; } $('key').value = ''; take(); route(); };
+  if (take()) route(); else ask();
+}
+else if (!key) ask();
 else {
   if (good(base)) { show(); if (location.hash.startsWith('#card-')) route(); }
   sync().then(() => { if (location.hash.startsWith('#card-') && !open) route(); }, x => { if (x.status === 401 || x.status === 403 || x.status === 404) { ask(); $('kerr').textContent = why(x); } else $('state').textContent = why(x); });
 }
-document.addEventListener('visibilitychange', () => { if (key && ready) { if (document.hidden) { if (ops.length) later(0); } else { sha = null; tries = 0; sync().catch(() => {}); } } });
-addEventListener('online', () => { tries = 0; if (key) sync().catch(() => {}); });
-if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
+document.addEventListener('visibilitychange', () => { if (!phone && key && ready) { if (document.hidden) { if (ops.length) later(0); } else { sha = null; tries = 0; sync().catch(() => {}); } } });
+addEventListener('online', () => { tries = 0; if (!phone && key) sync().catch(() => {}); });
+if (!phone && 'serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
 }

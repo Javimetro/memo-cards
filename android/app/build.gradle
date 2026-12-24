@@ -1,0 +1,30 @@
+plugins { id 'com.android.application' }
+
+// The app shows the same page as the website, from a copy inside the APK.
+def web = tasks.register('copyWeb', Sync) {
+    from('../..') { include 'index.html', 'app.js', 'fonts/*.woff2' }
+    into layout.buildDirectory.dir('web')
+}
+
+android {
+    namespace 'io.github.javimetro.memocards'
+    compileSdk 35
+    defaultConfig { applicationId 'io.github.javimetro.memocards'; minSdk 29; targetSdk 35; versionCode 1; versionName '1.0' }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    sourceSets.main.assets.srcDir layout.buildDirectory.dir('web')
+    signingConfigs {
+        own {   // never in the repository: the file and its password come from the environment
+            def file = System.getenv('MEMO_KEYSTORE')
+            if (file) { storeFile new File(file); storePassword System.getenv('MEMO_KEYSTORE_PASSWORD'); keyAlias 'memo'; keyPassword System.getenv('MEMO_KEYSTORE_PASSWORD') }
+        }
+    }
+    testOptions.unitTests { includeAndroidResources = true; all { systemProperty 'robolectric.graphicsMode', 'NATIVE'; systemProperty 'shots', System.getenv('MEMO_SHOTS') ?: ''; maxHeapSize '2g' } }
+    buildTypes { release { minifyEnabled false; if (System.getenv('MEMO_KEYSTORE')) signingConfig signingConfigs.own } }
+}
+tasks.named('preBuild') { dependsOn web }
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.14.1'
+    testImplementation 'com.squareup.okhttp3:mockwebserver:4.12.0'
+}

@@ -1,0 +1,4 @@
+<resources>
+    <color name="ground">#E0C8FE</color><color name="ink">#261736</color><color name="soft">#523E68</color><color name="box">#D5B2FF</color><color name="line">#907CA8</color><color name="accent">#5D258B</color><color name="on_accent">#FFFFFF</color><color name="track">#B9A3D4</color>
+    <color name="b1">#D0AEFA</color><color name="b2">#BD93EA</color><color name="b3">#7F4DAE</color><color name="b4">#6C369B</color><color name="b5">#5D258B</color>
+</resources>

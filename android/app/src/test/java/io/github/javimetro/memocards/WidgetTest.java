@@ -76,6 +76,19 @@ public class WidgetTest {
             }
         }
     }
+    /** The Home screen keeps the old picture and only changes it: nothing of the last state may stay. */
+    @Test public void redrawnInPlace() throws Exception {
+        FrameLayout host = new FrameLayout(c); float d = c.getResources().getDisplayMetrics().density; int w = Math.round(180 * d), h = Math.round(211 * d); View v = null;
+        for (int turn = 0; turn < 8; turn++) {
+            boolean open = turn % 2 == 1; if (turn == 4) for (String i : new String[]{"a", "b"}) s.write("cards", i, Rules.graded(s.cards().getJSONObject(i), 1, System.currentTimeMillis()));
+            android.content.SharedPreferences.Editor e = c.getSharedPreferences("widget", 0).edit().remove("open"); if (open) e.putString("open", "a").putLong("at", System.currentTimeMillis()); e.commit();
+            RemoteViews r = MemoWidget.draw(c, MemoWidget.look(c, System.currentTimeMillis()), 100, 185);
+            if (v == null) v = r.apply(c, host); else r.reapply(c, v);
+            for (int k = 0; k < 2; k++) { v.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY)); v.layout(0, 0, w, h); Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); }
+            assertEquals("turn " + turn, open, seen(v, R.id.english)); assertEquals("turn " + turn, open, seen(v, R.id.s1)); assertEquals("turn " + turn, !open, seen(v, R.id.show));
+            if (open) { View bar = (View) v.findViewById(R.id.s1).getParent(); android.graphics.Rect b = new android.graphics.Rect(0, 0, bar.getWidth(), bar.getHeight()); ((ViewGroup) v).offsetDescendantRectToMyCoords(bar, b); assertTrue(turn + " " + b, b.height() > 30 * d && b.bottom <= h); }
+        }
+    }
     @Test public void sizes() throws Exception {
         for (int[] z : new int[][]{{130, 120}, {177, 215}, {360, 120}, {360, 200}}) { draw("closed", z[0], z[1], 1); c.getSharedPreferences("widget", 0).edit().putString("open", "b").putLong("at", System.currentTimeMillis()).commit(); draw("open", z[0], z[1], 1); c.getSharedPreferences("widget", 0).edit().clear().commit(); }
     }

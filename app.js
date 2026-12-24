@@ -212,7 +212,7 @@ addEventListener('hashchange', route);
 setInterval(() => { if (!open && view === 'review') draw(); }, 60000);
 
 $('rn').textContent = REPO.split('/')[1];
-$('mk').href = 'https://github.com/settings/personal-access-tokens/new?name=Memo+Cards&description=Opens+my+flashcards&target_name=' + REPO.split('/')[0] + '&expires_in=366&contents=write';
+$('mk').href = 'https://github.com/settings/personal-access-tokens/new?name=Memo+Cards&description=Opens+my+flashcards&target_name=' + REPO.split('/')[0] + '&expires_in=365&contents=write';
 const ask = () => { ready = false; $('state').hidden = true; document.querySelector('nav').hidden = true; for (const v of ['review', 'add', 'cards']) $(v).hidden = true; $('connect').hidden = false; status(''); };
 const why = e => e.status === 401 ? "GitHub doesn't accept this key. Copy it again, or create a new one." : e.status === 403 || e.status === 404 ? "This key can't open " + REPO + '. Check that you chose that repository, with Contents set to Read and write.' : "Can't reach your cards. Check your connection and try again.";
 $('kf').onsubmit = async e => {

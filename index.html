@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Memo Cards</title>
+<meta name="description" content="Flashcards for learning English words from Spanish. Your cards stay in your own private GitHub repository.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#e0c8fe" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#2e1c41" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<style>
+/* One paper card on a flat violet table. */
+@font-face{font-family:Gabarito;font-weight:700;font-display:swap;src:url(fonts/gabarito-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:Figtree;font-weight:400;font-display:swap;src:url(fonts/figtree-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:Figtree;font-weight:600;font-display:swap;src:url(fonts/figtree-latin-600-normal.woff2) format("woff2")}
+:root{color-scheme:light dark;--bg:light-dark(#e0c8fe,#2e1c41);--ink:light-dark(#261736,#f5eeff);--soft:light-dark(#523e68,#c9bdd8);--card:light-dark(#fffdf8,#432c5b);--back:light-dark(#c9a6f3,#3a2550);--line:light-dark(#b592dd,#6b558a);--acc:light-dark(#5d258b,#d7b6ff);--on:light-dark(#fff,#2e1c41);--mark:light-dark(#ffd54a,#ffd54a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.word{font-family:Gabarito,Figtree,system-ui,sans-serif;font-weight:700;line-height:1.1;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:44px;padding:8px 18px;border:1.5px solid var(--line);border-radius:22px;background:none;font-weight:600;cursor:pointer}
+button.main{background:var(--acc);border-color:var(--acc);color:var(--on)}
+button.text{border:0;padding:8px;text-decoration:underline;text-underline-offset:3px}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input:not([type=range]),select,textarea{width:100%;min-height:48px;padding:10px 14px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);font-size:16px}
+label{display:block;font-weight:600;margin:0 0 4px}
+a{color:var(--acc);font-weight:600}
+#connect p,#connect ol{margin:0}#connect ol{padding-left:22px}#connect li{padding:4px 0}#connect a{display:inline-block;padding:8px 0}#kerr:empty{display:none}
+main{max-width:620px;margin:0 auto;padding:0 16px 96px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<main>
+<style>
+header{display:flex;align-items:center;gap:12px;padding:14px 0 10px}
+h1{font-size:24px;flex:1}
+nav{display:flex;gap:6px;margin-bottom:18px}
+nav button{flex:1;padding:8px}
+nav button[aria-current=page]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+#sync{font-size:14px;color:var(--soft)}
+#state{padding:48px 0;font-size:18px;text-align:center;color:var(--soft)}
+</style>
+<header><h1>Memo Cards</h1><span id="sync" role="status"></span></header>
+<nav aria-label="Views" hidden><button id="t-review">Review</button><button id="t-add">Add</button><button id="t-cards">Cards</button></nav>
+<p id="state" role="status">Opening your cards…</p>
+
+<section id="connect" hidden>
+  <form id="kf" autocomplete="off">
+    <h2>Connect your cards</h2>
+    <p>Your cards are in a private GitHub repository. This page needs a key that opens only that one.</p>
+    <ol>
+      <li><a id="mk" target="_blank" rel="noopener">Create the key on GitHub</a></li>
+      <li>Under Repository access, choose <b>Only select repositories</b>, then <b id="rn"></b>.</li>
+      <li>Check that Contents says <b>Read and write</b>, then generate the key and copy it.</li>
+    </ol>
+    <div><label for="key">Your key</label><input id="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" required></div>
+    <p id="kerr" role="alert"></p>
+    <button class="main" id="kgo">Connect</button>
+    <p class="hint">The key is saved only in this browser. It is sent only to GitHub.</p>
+  </form>
+</section>
+
+<style>
+.top{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-bottom:26px}
+.top select{width:auto;max-width:62%;min-height:44px;padding:6px 12px}
+.pile{position:relative}
+.pile::before,.pile::after{content:"";position:absolute;inset:0;border-radius:22px;background:var(--back);transform:translateY(-9px) scale(.965)}
+.pile::before{transform:translateY(-17px) scale(.93);opacity:.6}
+#card{position:relative;z-index:1;min-height:300px;border-radius:22px;background:var(--card);padding:26px 24px;display:flex;flex-direction:column;justify-content:center;gap:14px;text-align:center;overflow-wrap:break-word}
+#front{font-size:clamp(32px,9vw,50px)}
+#back{border-top:2px dashed var(--line);padding-top:18px;display:grid;gap:10px;justify-items:center}
+#back .word{font-size:clamp(28px,7.5vw,40px);color:var(--acc)}
+#note{margin:0;color:var(--soft);max-width:44ch}
+#from{align-self:center;margin:0;background:var(--mark);color:#261736;border-radius:12px;padding:2px 12px;font-size:14px;font-weight:600}
+#act{margin-top:20px;display:grid;gap:12px}
+.ends{display:flex;justify-content:space-between;font-weight:600}
+input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:48px;margin:0;border-radius:24px;background:linear-gradient(90deg,light-dark(#c99bf5,#553a73),var(--acc));cursor:pointer;touch-action:pan-y}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:42px;height:42px;border-radius:50%;background:var(--card);border:4px solid var(--ink)}
+input[type=range]::-moz-range-thumb{width:34px;height:34px;border-radius:50%;background:var(--card);border:4px solid var(--ink)}
+.row{display:flex;gap:10px}.row>*{flex:1}
+</style>
+<section id="review" hidden>
+  <div class="top"><select id="pick" aria-label="Deck to review"></select><span id="left"></span></div>
+  <div class="pile"><div id="card">
+    <p id="from" hidden>From your chats with Claude</p>
+    <div class="word" id="front" lang="es"></div>
+    <div id="back" hidden><div class="word" id="eng" lang="en"></div><button id="hear">Listen</button><p id="note"></p></div>
+  </div></div>
+  <div id="act">
+    <button class="main" id="show">Show English</button>
+    <div id="rate" hidden>
+      <div class="ends"><label for="bar">Hard</label><span>Easy</span></div>
+      <input type="range" id="bar" min="0" max="100" value="50">
+      <button class="main" id="save" style="width:100%;margin-top:12px"></button>
+    </div>
+    <div class="row" id="done" hidden><button class="main" id="more"></button><button id="toadd">Add a card</button></div>
+    <button class="text" id="undo" hidden>Undo last answer</button>
+  </div>
+</section>
+
+<style>
+form{display:grid;gap:14px}
+form h2,#cards h2{font-size:28px}
+.hint{font-weight:400;color:var(--soft)}
+#last{margin-top:32px}#last h2{font-size:20px;margin-bottom:6px}
+.list{list-style:none;margin:0;padding:0}
+.list li{display:flex;align-items:center;gap:8px;border-top:1.5px solid var(--line);padding:8px 0}
+.list .w{flex:1;overflow-wrap:break-word}.list b{display:block}.list small{font-size:15px;color:var(--soft)}
+.list button{padding:8px 14px;flex:none}
+</style>
+<section id="add" hidden>
+  <form id="f" autocomplete="off">
+    <h2>New card</h2>
+    <div><label for="es">Spanish</label><input id="es" lang="es" maxlength="120" required></div>
+    <div><label for="en">English</label><input id="en" lang="en" maxlength="120" required autocapitalize="off"></div>
+    <div><label for="ex">Example or note <span class="hint">(optional)</span></label><input id="ex" maxlength="300"></div>
+    <div><label for="dk">Deck</label><select id="dk"></select></div>
+    <button class="main" id="put">Add card</button>
+  </form>
+  <div id="last"><h2>Last added</h2><ul class="list" id="lastl"></ul></div>
+</section>
+
+<style>
+.tools{display:grid;gap:10px;margin-bottom:14px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+#none{color:var(--soft);padding:24px 0}
+dialog{border:0;border-radius:22px;background:var(--bg);color:var(--ink);width:min(520px,calc(100vw - 32px));padding:22px}
+dialog::backdrop{background:#1a0d29aa}
+#toast{position:fixed;left:16px;right:16px;bottom:20px;z-index:5;max-width:560px;margin:auto;background:var(--ink);color:var(--bg);border-radius:16px;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+</style>
+<section id="cards" hidden>
+  <div class="tools">
+    <select id="show-deck" aria-label="Deck to show"></select>
+    <input id="q" type="search" placeholder="Search your words" aria-label="Search your words">
+    <div class="btns"><button id="newdeck">New deck</button><button id="rename">Rename deck</button><button id="deldeck">Delete empty deck</button><button id="export">Save a copy for Anki</button><button id="out">Disconnect this phone</button></div>
+  </div>
+  <ul class="list" id="all"></ul><button id="longer" hidden>Show more</button><p id="none" hidden></p>
+</section>
+</main>
+
+<dialog id="ed" aria-labelledby="edh"><form id="edf" method="dialog" autocomplete="off">
+  <h2 id="edh">Edit card</h2>
+  <div><label for="ees">Spanish</label><input id="ees" lang="es" maxlength="120" required></div>
+  <div><label for="een">English</label><input id="een" lang="en" maxlength="120" required autocapitalize="off"></div>
+  <div><label for="eex">Example or note</label><textarea id="eex" rows="3" maxlength="300"></textarea></div>
+  <div><label for="edk">Deck</label><select id="edk"></select></div>
+  <button class="main">Save</button><div class="row"><button type="button" id="edx">Cancel</button><button type="button" id="edd">Delete card</button></div>
+</form></dialog>
+<dialog id="nd" aria-labelledby="ndh"><form id="ndf" method="dialog" autocomplete="off">
+  <h2 id="ndh">New deck</h2><div><label for="nn">Name</label><input id="nn" maxlength="40" required></div>
+  <button class="main">Save</button><button type="button" id="ndx">Cancel</button>
+</form></dialog>
+<div id="toast" role="status" hidden><span id="tt"></span><button class="text" id="tu" hidden>Undo</button></div>
+
+<script src="app.js"></script>
+</body></html>

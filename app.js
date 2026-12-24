@@ -103,7 +103,7 @@ const drawReview = () => {
   if (!cards.has(cur) || (!open && !q.ids.includes(cur))) { cur = q.ids.find(i => i !== before?.id) ?? q.ids[0] ?? null; open = false; }
   const c = cards.get(cur);
   $('left').textContent = q.ids.length ? plural(q.ids.length, 'card') + ' to go' : '';
-  $('from').hidden = c?.by !== 'claude';
+  $('from').hidden = c?.by !== 'claude'; $('cedit').hidden = $('cdel').hidden = !c;
   $('front').lang = c ? 'es' : 'en';
   const next = Math.min(...q.later.map(([, x]) => x.due));
   $('front').textContent = c ? c.es : cards.size ? 'Done for now' : 'No cards yet';
@@ -181,7 +181,15 @@ $('edf').onsubmit = e => {
   if (!c || !es || !en) return;
   $('ed').close(); write(cards, 'cards', editing, { ...rest, es, en, ...(now ? { note: now } : {}), deck: $('edk').value || c.deck });
 };
-$('edd').onclick = () => { const id = editing, c = cards.get(id); $('ed').close(); if (before?.id === id) before = null; write(cards, 'cards', id, null); toast('Deleted ' + c.es, () => write(cards, 'cards', id, c)); };
+const remove = id => {   // Undo also brings the card back into view if it was the one under review
+  const c = cards.get(id), was = id === cur && view === 'review' ? { open } : null; if (!c) return;
+  if (before?.id === id) before = null;
+  write(cards, 'cards', id, null);
+  toast('Deleted ' + c.es, () => { if (was) { cur = id; open = was.open; $('bar').value = 50; } write(cards, 'cards', id, c); });
+};
+$('edd').onclick = () => { $('ed').close(); remove(editing); };
+$('cedit').onclick = () => { if (cards.has(cur)) edit(cur); };
+$('cdel').onclick = () => remove(cur);
 const name = (id, forAdd) => { naming = { id, forAdd }; $('ndh').textContent = id ? 'Rename deck' : 'New deck'; $('nn').value = id ? decks.get(id).name : ''; $('nd').showModal(); $('nn').focus(); };
 $('newdeck').onclick = () => name(null); $('rename').onclick = () => name($('show-deck').value); $('ndx').onclick = () => $('nd').close();
 $('ndf').onsubmit = e => {

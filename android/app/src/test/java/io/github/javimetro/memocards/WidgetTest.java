@@ -64,11 +64,11 @@ public class WidgetTest {
         org.robolectric.shadows.ShadowPendingIntent tap = Shadows.shadowOf((android.app.PendingIntent) m.invoke(null, c, "a")); assertTrue(tap.isActivityIntent() && tap.isImmutable()); Intent i = tap.getSavedIntent();
         Intent began = Shadows.shadowOf((android.app.Application) c).getNextStartedActivity(); assertEquals(SpeakActivity.class.getName(), began.getComponent().getClassName()); assertEquals(i.getData(), began.getData()); assertEquals(SpeakActivity.class.getName(), i.getComponent().getClassName());
         c.getSystemService(android.media.AudioManager.class).setStreamVolume(android.media.AudioManager.STREAM_MUSIC, 5, 0);
-        org.robolectric.shadows.ShadowTextToSpeech.addLanguageAvailability(java.util.Locale.UK);
+        org.robolectric.shadows.ShadowTextToSpeech.addLanguageAvailability(java.util.Locale.US); org.robolectric.shadows.ShadowTextToSpeech.addLanguageAvailability(java.util.Locale.UK);
         SpeakActivity a = Robolectric.buildActivity(SpeakActivity.class, i).setup().get(); assertEquals(1, a.getWindow().getAttributes().width);
         java.lang.reflect.Field f = Voice.class.getDeclaredField("tts"); f.setAccessible(true); android.speech.tts.TextToSpeech t = (android.speech.tts.TextToSpeech) f.get(null); org.robolectric.shadows.ShadowTextToSpeech w = Shadows.shadowOf(t);
         if (w.getOnInitListener() != null) w.getOnInitListener().onInit(0); Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
-        assertEquals("heirs", w.getSpokenTextList().get(0)); assertTrue(a.isFinishing());
+        assertEquals("heirs", w.getSpokenTextList().get(0)); assertEquals(java.util.Locale.US, w.getCurrentLanguage()); assertTrue(a.isFinishing());
         c.getSystemService(android.media.AudioManager.class).setStreamVolume(android.media.AudioManager.STREAM_MUSIC, 0, 0);
         a = Robolectric.buildActivity(SpeakActivity.class, i).setup().get(); assertTrue(a.isFinishing()); assertTrue(org.robolectric.shadows.ShadowToast.getTextOfLatestToast().contains("volume"));
     }

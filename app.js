@@ -76,13 +76,13 @@ const queue = () => {
 };
 
 // The phone's own voice says the word: nothing is sent to another service.
-const findVoice = () => { const all = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang)); voice = all.find(v => /^en[-_]GB/i.test(v.lang) && v.localService) ?? all.find(v => v.localService) ?? all[0] ?? null; };
+const findVoice = () => { const all = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang)); voice = all.find(v => /^en[-_]US/i.test(v.lang) && v.localService) ?? all.find(v => v.localService) ?? all[0] ?? null; };
 const canSpeak = () => !!phone || 'speechSynthesis' in window;
 const speak = text => {
   if (phone) return phone.speak(String(text));
   const u = new SpeechSynthesisUtterance(String(text).replace(/\s*\/\s*/g, ', ').replace(/…/g, ''));
   if (voice) u.voice = voice;
-  u.lang = voice?.lang.replace('_', '-') ?? 'en-GB'; u.rate = .85;
+  u.lang = voice?.lang.replace('_', '-') ?? 'en-US'; u.rate = .85;
   u.onerror = e => { if (!/cancel|interrupt/.test(e.error)) toast("The sound didn't play. Check that your phone has an English voice."); };
   speechSynthesis.cancel(); speechSynthesis.speak(u);
 };
@@ -116,7 +116,7 @@ const drawReview = () => {
   $('note').textContent = c ? c.note ?? '' : q.later.length ? 'Next card in ' + span(Math.max(0, next - Date.now()) / DAY) + '.' : '';
   $('note').hidden = !$('note').textContent;
   $('show').hidden = !c || open; $('rate').hidden = !c || !open; $('done').hidden = !!c;
-  $('more').hidden = !q.fresh && !q.later.length; $('more').textContent = q.fresh ? '5 more new cards' : 'Practise the hardest 5';
+  $('more').hidden = !q.fresh && !q.later.length; $('more').textContent = q.fresh ? '5 more new cards' : 'Practice the hardest 5';
   $('undo').hidden = !before; if (c) label();
 };
 const label = () => { const c = cards.get(cur); if (c) { const t = 'Back in ' + span(plan(c, $('bar').value / 100).back); $('save').textContent = t + ' · Next card'; $('bar').setAttribute('aria-valuetext', t); } };

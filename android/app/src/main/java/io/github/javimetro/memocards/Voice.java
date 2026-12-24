@@ -7,7 +7,7 @@ import android.speech.tts.*;
 import android.widget.Toast;
 import java.util.*;
 
-/** The phone's own voice, in British English if it has one. Use it from the main thread. Each way to fail has its own message. */
+/** The phone's own voice, in American English if it has one. Use it from the main thread. Each way to fail has its own message. */
 final class Voice {
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static TextToSpeech tts;
@@ -29,7 +29,7 @@ final class Voice {
     private static void speak(Context app) {
         if (tts == null) return;
         boolean ok = false;
-        for (Locale l : new Locale[]{Locale.UK, Locale.US, Locale.ENGLISH}) if (tts.setLanguage(l) >= 0) { ok = true; break; }
+        for (Locale l : new Locale[]{Locale.US, Locale.UK, Locale.ENGLISH}) if (tts.setLanguage(l) >= 0) { ok = true; break; }
         if (!ok) { fail(app, "Your phone has no English voice. Add one in Settings, under Text-to-speech.", true); return; }
         tts.setSpeechRate(.85f);
         tts.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
